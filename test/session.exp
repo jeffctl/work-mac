@@ -1,0 +1,159 @@
+# session.exp - one Terminal session in the throwaway home, typed for real:
+# the prompt, Tab, Up, and a note written, read back and left unsaved in vim.
+# Run by run.sh:  expect session.exp HOME TMPDIR PATH
+set home [lindex $argv 0]
+set tmp [lindex $argv 1]
+set path [lindex $argv 2]
+set timeout 15
+log_user 0
+set fails 0
+set out ""
+
+proc ok {what} { puts "ok   $what" }
+proc bad {what} { global fails; incr fails; puts "FAIL $what" }
+proc check {cond what} { if {[uplevel 1 [list expr $cond]]} { ok $what } else { bad $what } }
+
+# The prompt ends in a colored %, a space, and the code that turns pasting
+# on. Returns green or red for the %, none when no prompt came. The text
+# printed since the last prompt is left in $out.
+proc prompt {} {
+  global out
+  expect {
+    -re {\x1b\[3([12])m%\x1b\[39m \x1b\[K\x1b\[\?2004h} {
+      set out $expect_out(buffer)
+      if {$expect_out(1,string) == 2} { return green } else { return red }
+    }
+    timeout { set out ""; return none }
+    eof { set out ""; return none }
+  }
+}
+
+# Everything vim draws until it has been quiet for a second.
+proc screen {} {
+  set text ""
+  set timeout 1
+  expect {
+    -re {.+} { append text $expect_out(buffer); exp_continue }
+    timeout {}
+    eof {}
+  }
+  return $text
+}
+
+proc slurp {file} {
+  if {![file exists $file]} { return "<no file>" }
+  set f [open $file]; set text [read $f]; close $f
+  return $text
+}
+
+# as Terminal starts a window: an interactive zsh, with the two variables
+# that make /etc/zshrc load Apple's Terminal support
+spawn env -i HOME=$home TMPDIR=$tmp SHELL=/bin/zsh PATH=$path TERM=xterm-256color \
+  TERM_PROGRAM=Apple_Terminal TERM_SESSION_ID=work-mac-test /bin/zsh -i
+
+check {[prompt] eq "green"} "a new window opens on a green %"
+
+send "cd ~\r"; prompt
+send "false\r"
+check {[prompt] eq "red"} "the % is red after a command that failed"
+check {[string match "*\x1b\\\[1m~\x1b\\\[0m *" $out]} "the prompt names the folder (~ at home)"
+send "true\r"
+check {[prompt] eq "green"} "and green again after one that worked"
+
+send "echo hi # there\r"; prompt
+check {[string match "*\nhi\r*" $out] && ![string match "*not found*" $out]} \
+  "a pasted # comment is ignored, the command runs"
+
+send "ll\r"; prompt
+check {[string match "*total *" $out] && [string match "*.zshrc*" $out]} \
+  "ll is the long list with hidden files"
+
+send "cd D\t\t"
+set s [screen]
+check {[string match "*Desktop*" $s] && [string match "*Downloads*" $s]} "cd D, Tab twice lists the folders that fit"
+send "\x03"; prompt
+
+# zsh redraws only what changed: it puts D over the d, steps over oc and
+# prints the rest, so "uments" is what arrives when the name was finished
+send "cd doc\t"
+expect {
+  -re {uments} { ok "cd doc, Tab finishes it as Documents/" }
+  timeout { bad "cd doc, Tab finishes it as Documents/" }
+}
+send "\r"; prompt
+send "..\r"; prompt
+send "ls -d Documents\r"; prompt
+check {[string match "*\x1b\\\[34mDocuments*" $out]} "ls names a folder in color"
+send "pwd\r"; prompt
+check {[string match "*\n$home\r*" $out]} ".. goes up a folder"
+
+send "echo once more\r"; prompt
+send "!!\r"; prompt
+check {[regexp {echo once more.*\nonce more\r} $out]} "!! runs the last command again"
+
+# Up after the start of a command: the stock binding would give the latest
+# echo (beta) here, the search by what was typed gives alpha
+send "echo alpha\r"; prompt
+send "echo beta\r"; prompt
+send "echo a\x1bOA"
+expect {
+  -re {lpha} { ok "echo a, Up recalls echo alpha" }
+  timeout { bad "echo a, Up recalls echo alpha" }
+}
+send "\x03"; prompt
+send "echo b\x1b\[A"
+expect {
+  -re {eta} { ok "echo b, Up recalls echo beta (the other code terminals send for Up)" }
+  timeout { bad "echo b, Up recalls echo beta (the other code terminals send for Up)" }
+}
+send "\x03"; prompt
+
+# ---- notes ------------------------------------------------------------------
+set note "$home/notes/[clock format [clock seconds] -format %Y-%m-%d].txt"
+set day [file tail $note]
+
+send "days\r"; prompt
+check {[string match "*No notes yet*" $out]} "days before any note says so"
+
+send "n\r"
+set s [screen]
+check {[string match "*-- INSERT --*" $s]} "n opens vim ready to type"
+# vim draws the bar once with the file name, then only the mode word over it.
+# -- INSERT -- has spaces around the word, the bar's own INSERT has color codes.
+check {[regexp {(NORMAL|INSERT) +notes/[0-9-]+\.txt} $s]} "the bar at the bottom names the note"
+check {[regexp {[^ ]INSERT[^ ]} $s]} "and reads INSERT"
+check {![regexp {\x1b\[\?100[0236]h} $s]} "vim does not ask the Terminal for the mouse"
+send "badge at front desk"
+send "\x1b"
+set s [screen]
+check {[string match "*NORMAL*" $s]} "Esc: the bar reads NORMAL"
+send "ZZ"; prompt
+check {[slurp $note] eq "badge at front desk\n"} "ZZ saved the note in ~/notes under today's date"
+
+send "n\r"
+set s [screen]
+check {[string match "*-- INSERT --*" $s]} "n again the same day opens the same note, typing"
+send "\rlunch with the team"
+send "\x1b"; screen
+send "ZZ"; prompt
+check {[slurp $note] eq "badge at front desk\nlunch with the team\n"} \
+  "Return, then a second line: it lands under the first"
+
+send "n\r"; screen
+send " scratch that"
+send "\x1b"; screen
+send ":q!\r"; prompt
+check {[slurp $note] eq "badge at front desk\nlunch with the team\n"} \
+  "Esc then :q! leaves without saving"
+check {[llength [glob -nocomplain -directory $home/notes .*.sw?]] == 0} "no swap file is left in ~/notes"
+
+send "cd Documents\r"; prompt
+send "days\r"; prompt
+check {[string match "*$day:badge at front desk*" $out] && [string match "*$day:lunch with the team*" $out]} \
+  "days prints each line with its date"
+send "pwd\r"; prompt
+check {[string match "*\n$home/Documents\r*" $out]} "days leaves you in the folder you were in"
+
+send "exit\r"
+expect eof
+exit [expr {$fails > 0}]
