@@ -1,6 +1,6 @@
 # Sources and checks
 
-Read 2026-12-01. The Apple guide pages were the macOS 27 versions.
+Read and run 2026-12-01 and 2026-12-02. The Apple guide pages were the macOS 27 versions.
 
 ## The cheat sheet
 
@@ -33,20 +33,22 @@ Read on macOS 27.2, which ships zsh 5.9 and vim 9.1.
 - Those defaults turn the mouse on in a terminal that names itself xterm: defaults.vim in Vim's runtime folder.
 - Which vimrc vim reads, the first of ~/.vimrc, ~/.vim/vimrc and $XDG_CONFIG_HOME/vim/vimrc: Vim's help under vimrc.
 - /usr/bin/git is a stub for the developer tools: the xcode-select manual page.
+- A pbcopy or pbpaste with no -pboard uses the general pasteboard. Both take their encoding from the locale variables, and the Terminal app sets a UTF-8 one by default: the pbcopy manual page.
 - The Space keys and what each is called: visrc.lua in vis-kit.
 
 ## What was run
 
-- test/run.sh on macOS 27.2.1: every check it prints. With VIS_KIT set it also ran vis-kit's own installer against Homebrew's vis 0.9.
-- The same script against a copy of the repo with seven things broken on purpose (Tab completion, the Up search, the start-up status, the days command, the mouse setting, the x key, the uninstall): it failed on each.
+- test/run.sh on macOS 27.2.1, started with only /usr/bin, /bin, /usr/sbin and /sbin on PATH and the Mac's own temp folder: every check it prints. With VIS_KIT set and Homebrew on PATH it also ran vis-kit's own installer against Homebrew's vis 0.9.
+- The vimrc's clipboard keys against the real pbcopy and pbpaste. test/run.sh puts the two on the ruler pasteboard (-pboard ruler), so the general one, which holds what you have copied, is left alone: its change count was the same before and after the runs. Accented and non-Latin letters come through both ways unchanged. The same keys passed in a vim started with no LANG in its environment.
+- The same script against copies of the repo with ten things broken on purpose (Tab completion, the Up search, the start-up status, the days command, the mouse setting, the x key, the uninstall and three of the clipboard keys): each break failed the check that covers it.
 - Two zsh windows on one history file: with history shared, Up in one window recalls the command typed in the other, and !! still reruns the window's own last command.
-- From the sheet: pwd, ls -lah, cd .., cd ~, cd -, mkdir, cp -R and mv, with the system tools in /bin and /usr/bin.
+- From the sheet: pwd, ls -lah, cd .., cd ~, cd -, mkdir, cp -R, mv and rm, with the system tools in /bin and /usr/bin. less plan.txt in a terminal of its own: Space pages down, q quits. man ls the same way: the manual opens, q quits. mdfind -name with the name of a file in this repo: it found the file. pwd | pbcopy with -pboard ruler added: pbpaste gave the folder back. trash, on a file in a scratch disk image: the file left its folder and a .Trashes folder appeared on that volume.
 - /Applications is drwxrwxr-x root admin on the Mac this was written on.
 - The PDF is one Letter page (pdfinfo). The HTML shows whole in a 1440 by 800 window and has no sideways overflow at 400 wide (headless Chrome screenshots).
 
 ## Not run
 
-- open, pbcopy, mdfind, trash, rm, less and man are on the sheet from their man pages. Running them would have opened windows, changed the clipboard or put a file in the Trash.
-- The vimrc's clipboard keys ran against stand-ins for pbcopy and pbpaste, not the real clipboard.
+- open is on the sheet from its man page. A run opens a window on the desktop of the Mac under test.
+- The clipboard keys, and pwd | pbcopy from the sheet, on the general pasteboard itself. A run there replaces what is copied on the Mac under test. The keys call pbcopy and pbpaste with no argument (the test fails if they pass one), and the manual page says such a call uses the general pasteboard.
 - Nothing here was run on a Mac that an IT department manages, or on a macOS older than 27.2.
-- install.sh --vis on a Mac without Homebrew's vis was run only as far as its refusal. The clone from GitHub was run against a local copy of the repo, not over the network.
+- install.sh --vis on a Mac without Homebrew's vis was run only as far as its refusal. The clone was run against a local copy of the repo, and over the network once with no GitHub login, as far as its refusal. A clone with a login that can read vis-kit was not run.

@@ -18,7 +18,9 @@ A one-page cheat sheet for someone new to the Mac, and a small Terminal setup fo
 
 Print `cheatsheet/mac-cheat-sheet.pdf`: it is one Letter page. `cheatsheet/mac-cheat-sheet.html` is the same sheet for the screen. It follows the Mac's light or dark setting and shows whole in a 1440 by 800 window.
 
-Its keys and steps are from Apple's guides and support pages for macOS 27, its commands from the man pages. `cheatsheet/SOURCES.md` lists them, with what was run and what was not.
+Its keys and steps are from Apple's guides and support pages for macOS 27. Its commands were run on macOS 27.2, all but `open`, which is from its man page. `cheatsheet/SOURCES.md` lists the sources, with what was run and what was not.
+
+The Notes box on the sheet uses `n` and `days`. Those two come with the Terminal setup below, or with the four lines under Notes only.
 
 To change the sheet, edit the HTML, then print the PDF and the picture above again (needs Google Chrome):
 
@@ -48,7 +50,7 @@ A new Terminal window then has:
 | history | 10,000 commands, shared by every window |
 | a pasted `# comment` | ignored, the command in front of it runs |
 | `n` | today's note in vim, at its last line, ready to type. Esc then `ZZ` saves and closes it |
-| `days` | every line of every note, each with the date of its file |
+| `days` | every line of every note, each with the date of its file. Blank lines are left out |
 
 Notes are plain text, one file per day, in `~/notes`.
 
@@ -100,7 +102,7 @@ source ~/.zshrc
 
 ## vis-kit
 
-[vis-kit](https://github.com/jeffctl/vis-kit) is my config for the [vis](https://github.com/martanne/vis) editor: the same Space keys, plus an org-mode agenda, file pickers, autosave and a cheat sheet that finds any key.
+[vis-kit](https://github.com/jeffctl/vis-kit) is my config for the [vis](https://github.com/martanne/vis) editor: the same Space keys, plus an org-mode agenda, file pickers, autosave and a cheat sheet that finds any key. It is a private repo: its link and the clone below need a GitHub login that can read it. Without one, `--vis` says the clone failed and exits 1, and the zsh and vim files are installed all the same.
 
 ```sh
 ./install.sh --vis
@@ -126,7 +128,7 @@ The vimrc carries the vis-kit keys that plain vim can do with no plugin. The age
 sh test/run.sh
 ```
 
-runs the installer and both files in throwaway home folders, with only what macOS ships on PATH (sh, zsh, vim, expect), and prints one line per check. It installs, installs again, uninstalls, and does the same in a home folder that already has rc files. It types a Terminal session for real: the prompt colors, Tab, Up, and a note written with `n`, read back with `days` and left unsaved with `:q!`. It presses every vim key in the table above. Your own home folder, rc files and clipboard are not touched.
+runs the installer and both files in throwaway home folders, with only what macOS ships on PATH (sh, zsh, vim, expect), and prints one line per check. It installs, installs again, uninstalls, and does the same in a home folder that already has rc files. It types a Terminal session for real: the prompt colors, Tab, Up, and a note written with `n`, read back with `days` and left unsaved with `:q!`. It presses every vim key in the table above. The clipboard keys go through the real pbcopy and pbpaste, on the ruler pasteboard instead of the general one, and the run leaves it with no text on it. Your own home folder, your rc files and what you have copied are not touched.
 
 ```sh
 VIS_KIT=/path/to/vis-kit sh test/run.sh
