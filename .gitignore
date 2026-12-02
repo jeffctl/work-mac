@@ -1,0 +1,4 @@
+# editor and OS junk
+*.swp
+*~
+.DS_Store
