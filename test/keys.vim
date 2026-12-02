@@ -1,8 +1,8 @@
 " keys.vim - the vimrc's settings and keys, typed as from the keyboard
 " (feedkeys) in a vim started the usual way in the throwaway home. Run by
 " run.sh, which reads the failures this writes to $WORKMAC_TEST_OUT.
-" pbcopy and pbpaste are stand-ins from run.sh that write and read
-" $WORKMAC_TEST_CLIP, so the real clipboard is never touched.
+" pbcopy and pbpaste are the real ones, which run.sh puts on the ruler
+" pasteboard, so what you have copied is never touched.
 
 " Run once vim has finished starting: netrw, which lists a folder for
 " Space e e, does nothing before that point.
@@ -12,7 +12,6 @@ if !v:vim_did_enter
 endif
 
 let s:out = $WORKMAC_TEST_OUT
-let s:clip = $WORKMAC_TEST_CLIP
 
 function! s:Lines(...) abort
   silent %delete _
@@ -20,8 +19,14 @@ function! s:Lines(...) abort
   call cursor(1, 1)
 endfunction
 
+" What is on the ruler pasteboard, and a way to put text there: the real
+" tools by their full path, not through the keys under test.
 function! s:Clip() abort
-  return readfile(s:clip, 'b')
+  return system('/usr/bin/pbpaste -pboard ruler')
+endfunction
+
+function! s:SetClip(text) abort
+  call system('/usr/bin/pbcopy -pboard ruler', a:text)
 endfunction
 
 " Type keys as from the keyboard, maps included. (:normal cannot start with
@@ -110,23 +115,32 @@ only
 call s:Lines('alpha', 'beta', 'gamma')
 2
 call s:Type("\<Space>cy")
-call assert_equal(['beta', ''], s:Clip(), 'Space c y copies the line')
+call assert_equal("beta\n", s:Clip(), 'Space c y copies the line')
 call s:Type("ggvjl\<Space>cy")
-call assert_equal(['alpha', 'be'], s:Clip(), 'Space c y copies the selection')
+call assert_equal("alpha\nbe", s:Clip(), 'Space c y copies the selection')
 
-call writefile(['from the clipboard'], s:clip)
+call s:SetClip("from the clipboard\n")
 call s:Lines('one', 'two')
 call s:Type("\<Space>cp")
 call assert_equal(['one', 'from the clipboard', 'two'], getline(1, '$'), 'Space c p, whole lines go below')
 call s:Type("gg\<Space>cP")
 call assert_equal(['from the clipboard', 'one', 'from the clipboard', 'two'], getline(1, '$'), 'Space c P')
-call writefile(['X'], s:clip, 'b')
+call s:SetClip('X')
 call s:Lines('ab')
 call s:Type("\<Space>cp")
 call assert_equal(['aXb'], getline(1, '$'), 'Space c p, a few letters go after the cursor')
 
+" letters outside ASCII, both ways
+call s:Lines('café, naïve, 日本語')
+call s:Type("\<Space>cy")
+call assert_equal("café, naïve, 日本語\n", s:Clip(), 'Space c y keeps accented and non-Latin letters')
+call s:SetClip("é ü 語\n")
+call s:Lines('one')
+call s:Type("\<Space>cp")
+call assert_equal(['one', 'é ü 語'], getline(1, '$'), 'Space c p keeps them too')
+
 call s:Type("\<Space>fp")
-call assert_equal([s:file], s:Clip(), 'Space f p copies the path')
+call assert_equal(s:file, s:Clip(), 'Space f p copies the path')
 
 " ---- J and K on a selection -----------------------------------------------------
 call s:Lines('one', 'two', 'three')

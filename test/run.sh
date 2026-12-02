@@ -2,7 +2,9 @@
 # test/run.sh - run install.sh and the two files in throwaway home folders
 # and check what they do, with the tools macOS ships (sh, zsh, vim, expect)
 # and nothing from Homebrew on PATH. Your own home folder, your rc files and
-# your clipboard are not touched.
+# what you have copied are not touched: the vimrc's clipboard keys run on the
+# ruler pasteboard, which is left with no text on it. Run one at a time: two
+# runs at once would share that pasteboard.
 #
 #   sh test/run.sh                             every check that needs only macOS
 #   VIS_KIT=/path/to/vis-kit sh test/run.sh    also the real vis-kit installer
@@ -15,8 +17,10 @@ set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd -P)
 SYS=/usr/bin:/bin:/usr/sbin:/sbin
 T=$(mktemp -d "${TMPDIR:-/tmp}/work-mac-test.XXXXXX") || exit 1
+# its real path: on a Mac the temp folder is reached through a link (/var,
+# /tmp), and the checks compare folder names as zsh and vim print them
+T=$(cd "$T" && pwd -P) || exit 1
 mkdir -p "$T/tmp" "$T/bin" "$T/visbin" "$T/stubkit"
-CLIP="$T/clipboard"
 VIMOUT="$T/vim-out"
 
 N=0
@@ -30,7 +34,7 @@ section() { printf '\n%s\n' "$1"; }
 
 # a command in the throwaway home H, with a bare environment
 run() { env -i HOME="$H" TMPDIR="$T/tmp" SHELL=/bin/zsh PATH="$RUNPATH" TERM=xterm-256color \
-	WORKMAC_TEST_OUT="$VIMOUT" WORKMAC_TEST_CLIP="$CLIP" "$@"; }
+	WORKMAC_TEST_OUT="$VIMOUT" "$@"; }
 newhome() { H="$T/$1"; mkdir -p "$H"; RUNPATH=$SYS; }
 # what a new Terminal window would print for a command
 zsh_i() { run zsh -i -c "$1" 2>/dev/null; }
@@ -42,10 +46,16 @@ ZLINE='if [ -r ~/.config/work-mac/zshrc ]; then . ~/.config/work-mac/zshrc; fi'
 VLINE="if filereadable(expand('~/.config/work-mac/vimrc')) | source ~/.config/work-mac/vimrc | endif"
 count_line() { grep -cxF -- "$2" "$1" 2>/dev/null; }
 
-# stand-ins: a pbcopy and pbpaste that use a file, a vise that answers -v,
-# and a vis-kit whose installer only records that it ran
-printf '#!/bin/sh\ncat > "$WORKMAC_TEST_CLIP"\n' > "$T/bin/pbcopy"
-printf '#!/bin/sh\ncat "$WORKMAC_TEST_CLIP"\n' > "$T/bin/pbpaste"
+# The vimrc's clipboard keys call pbcopy and pbpaste by name. For the key
+# test those two names run the real /usr/bin/pbcopy and /usr/bin/pbpaste on
+# the ruler pasteboard (-pboard ruler) instead of the general one, so the
+# keys go through the real tools and what you have copied stays as it was.
+# Each refuses an argument: the vimrc has to call it bare, and a bare call
+# is the one that uses the general pasteboard (pbcopy's manual page).
+printf '#!/bin/sh\n[ $# -eq 0 ] || exit 64\nexec /usr/bin/pbcopy -pboard ruler\n' > "$T/bin/pbcopy"
+printf '#!/bin/sh\n[ $# -eq 0 ] || exit 64\nexec /usr/bin/pbpaste -pboard ruler\n' > "$T/bin/pbpaste"
+# stand-ins: a vise that answers -v, and a vis-kit whose installer only
+# records that it ran
 printf '#!/bin/sh\necho "vis 0.9 +curses +lua"\n' > "$T/visbin/vise"
 chmod +x "$T/bin/pbcopy" "$T/bin/pbpaste" "$T/visbin/vise"
 printf '#!/bin/sh\nprintf "ran [%%s]\\n" "$*" > "$HOME/vis-kit-ran"\n' > "$T/stubkit/install.sh"
@@ -100,12 +110,12 @@ RUNPATH=$SYS
 
 # days, away from the keyboard: what it prints and what it skips
 printf 'first day\n' > "$H/notes/2026-11-30.txt"
-printf 'second day\nwith two lines\n' > "$H/notes/2026-12-01.txt"
+printf 'second day\n\nwith two lines\n' > "$H/notes/2026-12-01.txt"
 printf 'not a note\n' > "$H/notes/scan.pdf"
 WANT='2026-11-30.txt:first day
 2026-12-01.txt:second day
 2026-12-01.txt:with two lines'
-it "days prints every line of every note with its file's date" [ "$(zsh_i 'days')" = "$WANT" ]
+it "days prints every line of every note with its file's date, blank lines left out" [ "$(zsh_i 'days')" = "$WANT" ]
 rm -f "$H/notes/2026-11-30.txt" "$H/notes/2026-12-01.txt" "$H/notes/scan.pdf"
 
 # ---- 3. a Terminal session, typed -------------------------------------------------
@@ -127,7 +137,10 @@ RUNPATH="$T/bin:$SYS"
 rm -f "$VIMOUT"
 if command -v expect >/dev/null 2>&1; then
 	printf '%s\n' 'set timeout 60' 'log_user 0' 'spawn vim -i NONE -n -S [lindex $argv 0]' 'expect eof' > "$T/vim.exp"
-	(cd "$H" && run expect "$T/vim.exp" "$REPO/test/keys.vim" >/dev/null 2>&1)
+	# LANG names a UTF-8 locale, as the Terminal app sets one (pbcopy's manual page)
+	(cd "$H" && run env LANG=en_US.UTF-8 expect "$T/vim.exp" "$REPO/test/keys.vim" >/dev/null 2>&1)
+	printf '' | /usr/bin/pbcopy -pboard ruler
+	it "the ruler pasteboard is left with no text on it" [ -z "$(/usr/bin/pbpaste -pboard ruler)" ]
 fi
 if [ ! -f "$VIMOUT" ]; then
 	bad "keys.vim did not run to its end"
