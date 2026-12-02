@@ -1,0 +1,63 @@
+# zshrc for the Terminal on a Mac. Built-in zsh only, nothing to install.
+# install.sh adds one line to ~/.zshrc that reads this file. Settings of
+# your own go in ~/.zshrc below that line.
+
+# Emacs keys on the command line: Ctrl A, Ctrl E, Ctrl R and the rest. zsh
+# switches to vi keys by itself when EDITOR or VISUAL names a vi.
+bindkey -e
+
+# Prompt: the folder you are in, then %. The % is green after a command
+# that worked and red after one that failed.
+PROMPT='%B%~%b %(?.%F{green}.%F{red})%#%f '
+
+# ls in color. ll is the long list, hidden files and readable sizes too.
+export CLICOLOR=1
+alias ll='ls -lah'
+alias ..='cd ..'
+alias ...='cd ../..'
+
+# History: 10,000 commands, shared by every Terminal window as you go.
+# A command repeated right away is kept once.
+HISTSIZE=10000
+SAVEHIST=10000
+setopt SHARE_HISTORY HIST_IGNORE_DUPS
+
+# Type the start of an earlier command, then Up or Down to step through
+# the commands that began the same way.
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
+
+# Tab completion for commands and their options, and for a name typed in
+# the wrong case: cd doc, Tab, and the line reads cd Documents/.
+# -i skips completion folders another account can write to, where compinit
+# would otherwise stop and ask at every new window.
+[ -d ~/.cache/work-mac ] || mkdir -p ~/.cache/work-mac
+autoload -Uz compinit
+compinit -i -d ~/.cache/work-mac/zcompdump
+zstyle ':completion:*' matcher-list '' 'm:{a-zA-Z}={A-Za-z}'
+
+# A pasted command that carries a # comment runs, the comment is ignored.
+setopt INTERACTIVE_COMMENTS
+
+# No beep.
+unsetopt BEEP
+
+# Notes. n opens today's note in vim at its last line, ready to type.
+# Esc then ZZ saves and closes it. One file per day in ~/notes.
+n() { mkdir -p ~/notes && vim -n + +star! ~/notes/$(date +%F).txt; }
+
+# days prints every line of every note, each with the date of its file.
+days() (
+  setopt null_glob
+  cd ~/notes 2>/dev/null && set -- *.txt && [ $# -gt 0 ] && grep -H . "$@" && exit
+  echo 'No notes yet. Type n to write the first one.'
+)
+
+# vis-kit: Homebrew installs the vis editor as vise, because macOS has an
+# unrelated vis of its own. Where vise is installed, vis runs it.
+if command -v vise >/dev/null; then alias vis=vise; fi

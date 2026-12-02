@@ -1,0 +1,149 @@
+" vimrc for the vim that ships with macOS. Nothing to install, no plugins.
+" install.sh adds one line to ~/.vimrc that reads this file. Settings of
+" your own go in ~/.vimrc below that line.
+"
+" The Space keys are vis-kit's, as far as plain vim can do them with no
+" plugin. Space ? lists them.
+
+" macOS's own vimrc switches Vim's defaults off. Back on: syntax colors,
+" search as you type, the cursor where you left it in a file.
+unlet! skip_defaults_vim
+source $VIMRUNTIME/defaults.vim
+
+" Those defaults hand the mouse to vim, and a drag then selects inside vim
+" instead of in the Terminal window. Hand it back: drag, then cmd+C.
+set mouse=
+
+" A dark theme that ships with vim. Skipped by a vim that does not have it.
+silent! colorscheme habamax
+
+" Line numbers, and the line the cursor is on marked.
+set number
+set cursorline
+
+" The bar at the bottom names the mode in words, then the file, [+] while
+" it has changes not saved yet, and the line and column.
+let s:modes = {
+      \ 'n': 'NORMAL', 'i': 'INSERT', 'R': 'REPLACE', 'c': 'COMMAND',
+      \ 'v': 'VISUAL', 'V': 'V-LINE', "\<C-v>": 'V-BLOCK',
+      \ }
+function! WorkMacMode() abort
+  return get(s:modes, mode(), mode())
+endfunction
+set laststatus=2
+let &statusline = ' %{WorkMacMode()}  %f %m%=Ln %l, Col %c '
+
+" Search ignores case until you type a capital letter.
+set ignorecase
+set smartcase
+
+" Tab types 4 spaces. A new line starts at the indent of the one above.
+set expandtab
+set shiftwidth=4
+set softtabstop=4
+set autoindent
+
+" Tab on the : line shows the choices in a bar.
+set wildmenu
+
+" No beep.
+set belloff=all
+
+" ---- Space keys ----------------------------------------------------------
+" Space, then the key. Space by itself does nothing.
+nnoremap <Space> <Nop>
+xnoremap <Space> <Nop>
+
+function! WorkMacKeys() abort
+  echo join([
+        \ 'Space w        Save now',
+        \ 'Space d        Delete, no copy (then a motion, or on a selection)',
+        \ 'Space r        Replace this word everywhere (type the new one, Return)',
+        \ 'Space s v      Split side by side',
+        \ 'Space s h      Split stacked',
+        \ 'Space s x      Close this split',
+        \ 'Space arrows   Next split (Right, Down), previous split (Left, Up)',
+        \ 'Space e e      Pick a file here (../ goes up)',
+        \ 'Space e f      Pick from the folder of this file',
+        \ 'Space f b      Switch to an open file (type its number, Return)',
+        \ 'Space f r      Recent files (type a number, Return)',
+        \ 'Space f p      Copy the path of this file',
+        \ 'Space c y      Copy the line, or the selection, to the Mac clipboard',
+        \ 'Space c p      Paste the Mac clipboard after the cursor (P: before)',
+        \ 'Space ?        This list',
+        \ '',
+        \ 'Ctrl d, Ctrl u Half a page down, up (Shift Down, Shift Up too)',
+        \ 'n, N           Next, previous match of a / search',
+        \ 'x              Delete a letter, no copy',
+        \ 'Ctrl j, Ctrl k Next, previous split',
+        \ 'J, K           Move the selected lines down, up',
+        \ 'u, Ctrl r      Undo, redo',
+        \ ':q             Close the window (:qall leaves vim)',
+        \ ], "\n")
+endfunction
+nnoremap <silent> <Space>? :call WorkMacKeys()<CR>
+
+" Save now.
+nnoremap <silent> <Space>w :update<CR>
+
+" Delete without copying: then a motion, or on a selection.
+nnoremap <Space>d "_d
+xnoremap <Space>d "_d
+
+" Replace the word under the cursor everywhere in the file. The command is
+" left on the : line with the cursor in place: type the new word, Return.
+nnoremap <Space>r :%s/\<<C-r><C-w>\>//g<Left><Left>
+
+" Splits: side by side, stacked, close. Space and an arrow moves between.
+nnoremap <silent> <Space>sv :vsplit<CR>
+nnoremap <silent> <Space>sh :split<CR>
+nnoremap <silent> <Space>sx :close<CR>
+nnoremap <Space><Right> <C-w>w
+nnoremap <Space><Down> <C-w>w
+nnoremap <Space><Left> <C-w>W
+nnoremap <Space><Up> <C-w>W
+
+" Pick a file from the folder you are in, or from this file's folder.
+nnoremap <silent> <Space>ee :edit .<CR>
+nnoremap <silent> <Space>ef :Explore<CR>
+
+" Open files, recent files, and this file's path on the Mac clipboard.
+nnoremap <Space>fb :ls<CR>:buffer<Space>
+nnoremap <silent> <Space>fr :browse oldfiles<CR>
+function! WorkMacCopyPath() abort
+  let l:path = expand('%:p')
+  if l:path ==# ''
+    echo 'No file name yet'
+    return
+  endif
+  call system('pbcopy', l:path)
+  echo 'Copied ' . l:path
+endfunction
+nnoremap <silent> <Space>fp :call WorkMacCopyPath()<CR>
+
+" The Mac clipboard, through pbcopy and pbpaste: copy the line or the
+" selection, paste after or before the cursor. Register z is the go-between.
+nnoremap <silent> <Space>cy :call system('pbcopy', getline('.') . "\n")<CR>
+xnoremap <silent> <Space>cy "zy:call system('pbcopy', @z)<CR>
+nnoremap <silent> <Space>cp :let @z = system('pbpaste')<CR>"zp
+nnoremap <silent> <Space>cP :let @z = system('pbpaste')<CR>"zP
+
+" ---- Editing keys --------------------------------------------------------
+" Half a page down or up, and the next or previous match, land mid screen.
+nnoremap <C-d> <C-d>zz
+nnoremap <C-u> <C-u>zz
+nnoremap <S-Down> <C-d>zz
+nnoremap <S-Up> <C-u>zz
+nnoremap n nzz
+nnoremap N Nzz
+
+" x deletes a letter without copying it.
+nnoremap x "_x
+
+" Ctrl j and Ctrl k: the next and the previous split.
+nnoremap <C-j> <C-w>w
+nnoremap <C-k> <C-w>W
+
+" With lines selected, J and K move them down and up.
+xnoremap <silent> J :<C-u>silent! '<,'>move '>+1<CR>gv
+xnoremap <silent> K :<C-u>silent! '<,'>move '<-2<CR>gv
